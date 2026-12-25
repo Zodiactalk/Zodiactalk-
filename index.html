@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starsign Chat</title>
+<meta name="claude:search" content="Starsign Chat is an anonymous zodiac-themed chat with a clearly labeled scripted bot. Pick your sign, then talk about star sign stereotypes in a minimalist violet and white universe design.">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;--bg:#f8f6ff;--card:#fff;--text:#22154a;--v:#6d3ee8;--soft:#ece5ff;--star:#a78bfa;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#120a2b;--card:#1d1240;--text:#f6f3ff;--v:#8b5cf6;--soft:#2c1d5c;--star:#fff}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#120a2b;--card:#1d1240;--text:#f6f3ff;--v:#8b5cf6;--soft:#2c1d5c;--star:#fff}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{font-family:Quicksand,system-ui,sans-serif;color:var(--text);background-color:var(--bg);background-image:radial-gradient(var(--star) 1px,transparent 1.5px),radial-gradient(var(--star) 1px,transparent 1.5px);background-size:90px 110px,140px 170px;background-position:0 0,40px 60px}
+main{height:100%;max-width:520px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+h1{margin:8px 0 0;text-align:center}p{margin:0;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,input{font:inherit;color:var(--text);border:1px solid var(--soft);border-radius:14px;background:var(--card);padding:11px}
+button{cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible{outline:2px solid var(--v)}
+.go{background:var(--v);color:#fff}
+#chat{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.m{padding:10px 14px;border-radius:16px;max-width:82%;background:var(--card);align-self:flex-start;overflow-wrap:anywhere}
+.me{background:var(--v);color:#fff;align-self:flex-end}
+.row{display:flex;gap:6px;flex-wrap:wrap}input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>✦ Starsign Chat</h1>
+<p id="sub">18+ only. No names, only signs. Pick yours to find a match; Star Bot (a script) keeps you company while you wait.</p>
+<p><label><input type="checkbox" id="ok" style="flex:none"> I am 18 or older and agree to the <a href="rules.html" style="color:var(--v)">rules and privacy</a></label></p>
+<div class="grid" id="signs"></div>
+<section id="chat">
+<div id="log" aria-live="polite"></div>
+<div class="row" id="quick"></div>
+<form class="row" id="f"><input id="t" placeholder="Say something" autocomplete="off" maxlength="300" aria-label="Message"><button class="go">Send</button></form>
+<div class="row"><button id="next">New topic</button><button id="skip">Next person</button><button id="report">Report</button><button id="back">Change sign</button></div>
+</section>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const io_=io();let human=false;
+const S={Aries:["♈","impatient","Would you text first, or wait more than five minutes?"],Taurus:["♉","stubborn","What food would you defend forever?"],Gemini:["♊","two-faced","Do you change your mind a lot, or just see both sides?"],Cancer:["♋","too emotional","What song gets you every time?"],Leo:["♌","bossy","Who picks where your friends eat?"],Virgo:["♍","picky","What tiny thing annoys you most?"],Libra:["♎","indecisive","Beach or mountains? No “both”!"],Scorpio:["♏","secretive","Can you keep a secret, or do you just collect them?"],Sagittarius:["♐","too blunt","Where would you fly tonight?"],Capricorn:["♑","all work and no play","What goal are you chasing right now?"],Aquarius:["♒","weird (in a good way)","What’s your most unusual opinion?"],Pisces:["♓","a daydreamer","What do you daydream about?"]};
+const $=id=>document.getElementById(id);
+let me,n=0,step=0;
+function add(text,mine){const d=document.createElement('div');d.className='m'+(mine?' me':'');d.textContent=text;$('log').append(d);$('log').scrollTop=1e9}
+function topics(){const [,trait,q]=S[me];return[
+{q:`Is it true that ${me} people are ${trait}?`,a:["Yes, a bit","No way"],r:["Honest! The stars respect that. When does it show most?","Spoken like someone defending their sign. What do people get wrong about you?"]},
+{q,a:["Easy question","Hmm, not sure"],r:["Go on, tell me your answer.","Take your time. What’s your first instinct?"]},
+{q:`Which sign gets along best with a ${me}, in your experience?`,a:["A fire sign","A calm one"],r:["Sparks! Fun, or too much drama?","Peace and quiet. Who’s your calm person like?"]},
+{q:"Do you actually believe your horoscope?",a:["Sometimes","Only the good ones"],r:["A balanced stargazer. Did one ever come true?","A very wise system."]}]}
+function quick(list){$('quick').replaceChildren(...list.map((label,i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>say(label,i);return b}))}
+function ask(){const t=topics()[n%4];step=0;add(t.q);quick(t.a)}
+function say(text,i){add(text,true);if(human){io_.emit('msg',text);return}const t=topics()[n%4];quick([]);
+const reply=step===0?(i===undefined?"Interesting! Tell me more about that.":t.r[i]):step===1?`That’s very ${me} of you. ✨`:"Noted in the stars. Tap “New topic” for another one.";step++;
+setTimeout(()=>{if(!human)add(reply)},600)}
+for(const [name,[icon]] of Object.entries(S)){const b=document.createElement('button');b.textContent=icon+' '+name;b.onclick=()=>{if(!$('ok').checked){$('sub').textContent='Tick the box below first.';return}$('ok').closest('p').hidden=true;me=name;n=0;$('signs').style.display='none';$('chat').style.display='flex';$('sub').textContent=`You are anonymous ${name}. Looking for a person…`;$('log').replaceChildren();find()};$('signs').append(b)}
+$('f').onsubmit=e=>{e.preventDefault();const v=$('t').value.trim();if(v){say(v);$('t').value=''}};
+$('next').onclick=()=>{n++;ask()};
+$('back').onclick=()=>{$('ok').closest('p').hidden=false;io_.emit('leave');human=false;$('chat').style.display='none';$('signs').style.display='grid';$('sub').textContent='18+ only. No names, only signs. Pick yours to find a match; Star Bot (a script) keeps you company while you wait.'};
+function mode(h){human=h;$('next').hidden=h;$('report').hidden=!h;quick([])}
+function find(){mode(false);$('log').replaceChildren();$('sub').textContent=`You are anonymous ${me}. Looking for a person…`;add('Star Bot (a script) is here while you wait.');ask();io_.emit('find',me)}
+io_.on('matched',sign=>{mode(true);$('log').replaceChildren();$('sub').textContent=`You’re now chatting with a real person: a ${sign}.`;add(`Star Bot has left. Say hi to your ${sign}!`)});
+io_.on('msg',t=>add(t));
+io_.on('left',()=>{if(human){find();add('Your match left. Searching again.')}});
+io_.on('disconnect',()=>{mode(false);$('sub').textContent='Connection lost. Change sign to try again.'});
+$('skip').onclick=find;
+$('report').onclick=()=>{io_.emit('report');find();add('Reported. You won’t be matched with them again this visit.')};
+$('report').hidden=true;
+</script>
+</body>
+</html>
